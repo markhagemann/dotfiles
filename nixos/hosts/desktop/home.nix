@@ -163,6 +163,10 @@
 
   programs.vesktop = {
     enable = true;
+    # Vesktop rewrites its own settings.json at runtime, which breaks the
+    # managed symlink and aborts activation with a collision. Merge our values
+    # into the live file instead of linking it.
+    mutableSettings = true;
     settings = {
       appBadge = true;
       arRPC = true;
