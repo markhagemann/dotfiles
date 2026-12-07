@@ -1,0 +1,26 @@
+{
+  "theme": "tokyo-night",
+  "zoom": 1,
+  "sounds": {
+    "enabled": false
+  },
+  "copy_on_select": false,
+  "option_as_alt": "on",
+  "layouts": {
+    "main": {
+      "pane_gaps": "off"
+    },
+    "workspace": {
+      "pane_gaps": "off"
+    }
+  },
+  "font": "SpaceMono Nerd Font",
+  "font_size": 20.5,
+  "font_weight": 400,
+  "font_ligatures": false,
+  "terminal_rtl": false,
+  "terminal_line_height": 1.25,
+  "terminal_cell_width": 0.9,
+  "terminal_scroll_speed": 1,
+  "minimum_contrast": 1
+}

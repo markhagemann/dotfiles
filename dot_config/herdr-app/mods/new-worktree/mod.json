@@ -1,0 +1,7 @@
+{
+  "place": "none",
+  "overlay": { "kind": "popup", "width": 1, "height": 1, "frame": "none" },
+  "palette": [
+    { "title": "New worktree", "command": "mod.open", "args": { "name": "new-worktree" }, "words": "git worktree new create branch" }
+  ]
+}

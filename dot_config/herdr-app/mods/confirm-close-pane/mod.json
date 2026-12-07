@@ -1,0 +1,7 @@
+{
+  "place": "none",
+  "overlay": { "kind": "dialog", "width": 360, "height": 150 },
+  "palette": [
+    { "title": "Close pane (with confirmation)", "command": "mod.open", "args": { "name": "confirm-close-pane" }, "words": "close pane confirm kill" }
+  ]
+}

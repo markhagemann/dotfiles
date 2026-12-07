@@ -1,0 +1,7 @@
+{
+  "place": "none",
+  "overlay": { "kind": "popup", "at": "top", "offset": 48, "width": 340, "height": 54 },
+  "palette": [
+    { "title": "Resize pane mode", "command": "mod.open", "args": { "name": "resize-mode" }, "words": "resize pane mode hjkl" }
+  ]
+}

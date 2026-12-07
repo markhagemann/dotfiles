@@ -1,0 +1,39 @@
+{
+  "global": {
+    "cmd-q": "app.quit",
+    "cmd-h": "app.hide",
+    "cmd-alt-h": "app.hide_others",
+    "cmd-m": "window.minimize",
+    "cmd-=": "app.zoom_in",
+    "cmd-+": "app.zoom_in",
+    "cmd--": "app.zoom_out",
+    "cmd-0": "app.zoom_reset",
+    "cmd-shift-p": "app.palette",
+    "cmd-shift-l": "layout.switch",
+    "ctrl-a": "mod.open:prefix-legend",
+    "ctrl-h": "workspace-tabs.go_left",
+    "ctrl-j": "workspace-tabs.go_down",
+    "ctrl-k": "workspace-tabs.go_up",
+    "ctrl-l": "workspace-tabs.go_right"
+  },
+  "mod:prefix-legend": {
+    "ctrl-a": "prefix-legend.send_prefix"
+  },
+  "mod:sessionizer": {
+    "ctrl-j": "sessionizer.down",
+    "ctrl-k": "sessionizer.up"
+  },
+  "terminal": {
+    "cmd-f": "terminal.search",
+    "cmd-a": "terminal.select_all",
+    "cmd-c": "terminal.copy",
+    "cmd-v": "terminal.paste",
+    "ctrl-v": "terminal.paste_image",
+    "alt-left": "send:\u001bb",
+    "alt-right": "send:\u001bf",
+    "alt-backspace": "send:\u0017",
+    "cmd-left": "send:\u0001",
+    "cmd-right": "send:\u0005",
+    "cmd-backspace": "send:\u0015"
+  }
+}
