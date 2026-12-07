@@ -8,13 +8,6 @@ const CACHE_KEY = "sessionizer.projects";
 const DEFAULT_ROOTS = [
   "~/.config",
   "~/Development",
-  "~/Development/caas-group",
-  "~/Development/caas-group/caas",
-  "~/Development/caas-group/caas/caas-worktrees",
-  "~/Development/caas-group/tools",
-  "~/Development/vetoxtap",
-  "~/Development/threerivers",
-  "~/Development/threerivers/cx",
   "~/Obsidian",
   "~/Packages",
 ];

@@ -426,7 +426,8 @@ export default class Tabs extends View {
     const launchCmd = agent.id === "cursor"
       ? `printf '\\033]7501;state=idle:app=cursor\\007'; exec ${command}`
       : `exec ${command}`;
-    const shell = machine ? ["sh", "-lc", launchCmd] : ["/bin/zsh", "-lc", launchCmd];
+    // /bin/sh exists on Linux and macOS; /bin/zsh does not on NixOS.
+    const shell = ["sh", "-lc", launchCmd];
 
     cx.spawn(async cx => {
       try {
