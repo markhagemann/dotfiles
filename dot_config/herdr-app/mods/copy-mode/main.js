@@ -1,6 +1,7 @@
 import { View, div } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { checking, closeOverlay, focused, props, run, terminalRows, terminals, theme } from "herdr";
+import { closeOverlay, focused, props, run, terminals, theme } from "herdr";
+import { checking, hasCommand, supportsTerminalSelection, terminalRows } from "./compat.js";
 
 const MODIFIER_KEYS = new Set([
   "shift", "control", "alt", "platform", "super", "meta", "capslock", "fn",
@@ -53,10 +54,11 @@ export default class CopyMode extends View {
     this.anchor = null;
     this.totalRows = null;
     this.pendingG = false;
+    this.supported = supportsTerminalSelection();
     this.handle = cx.focus_handle();
     this.handle.focus();
 
-    if (checking() || !this.terminal) return;
+    if (checking() || !this.terminal || !this.supported) return;
     run("terminal.select", { terminal: this.terminal, at: "cursor" });
   }
 
@@ -96,7 +98,7 @@ export default class CopyMode extends View {
   }
 
   applySelection() {
-    if (!this.terminal || !this.cursor) return;
+    if (!this.terminal || !this.cursor || !this.supported) return;
     if (this.mode === "normal") {
       run("terminal.select", {
         terminal: this.terminal,
@@ -191,20 +193,20 @@ export default class CopyMode extends View {
 
   yankAndClose() {
     if (this.terminal) {
-      if (this.mode === "normal") {
+      if (this.mode === "normal" && this.supported) {
         // Copying without visual mode selects the current line before copying.
         const cur = this.ensureCursor();
         run("terminal.select", { terminal: this.terminal, at: cur, to: cur, mode: "line" });
       }
       run("terminal.copy");
-      run("terminal.clear_selection", { terminal: this.terminal });
+      if (hasCommand("terminal.clear_selection")) run("terminal.clear_selection", { terminal: this.terminal });
     }
     const overlay = props()?.overlay;
     if (overlay) closeOverlay(overlay);
   }
 
   cancelAndClose() {
-    if (this.terminal) {
+    if (this.terminal && hasCommand("terminal.clear_selection")) {
       run("terminal.clear_selection", { terminal: this.terminal });
     }
     const overlay = props()?.overlay;
@@ -224,6 +226,14 @@ export default class CopyMode extends View {
     if (alt || cmd) return;
 
     cx.stop_propagation();
+
+    // Older Herdr has no terminal selection API: keep only copy/close/search.
+    if (!this.supported) {
+      if (lower === "escape" || lower === "q") { this.cancelAndClose(); return; }
+      if (lower === "enter" || (lower === "y" && !shift)) { this.yankAndClose(); return; }
+      if (raw === "/") { this.cancelAndClose(); run("terminal.search"); return; }
+      return;
+    }
 
     if (lower === "escape") {
       this.pendingG = false;
@@ -375,9 +385,10 @@ export default class CopyMode extends View {
       if (sel?.end) this.cursor = { row: sel.end.row, col: sel.end.col };
     }
 
-    const badgeText =
-      this.mode === "visual" ? "VISUAL" : this.mode === "line" ? "VISUAL LINE" : "COPY MODE";
-    const badgeBg = this.mode === "normal" ? t.accent : t.working;
+    const badgeText = !this.supported
+      ? "COPY (LIMITED)"
+      : this.mode === "visual" ? "VISUAL" : this.mode === "line" ? "VISUAL LINE" : "COPY MODE";
+    const badgeBg = !this.supported ? t.muted : this.mode === "normal" ? t.accent : t.working;
     const posLabel = this.cursor ? `L${this.cursor.row + 1}:${this.cursor.col + 1}` : "";
 
     return h_flex()
@@ -406,13 +417,18 @@ export default class CopyMode extends View {
               .text_size(11)
               .child(badgeText),
           )
-          .child(div().text_color(t.muted).child("hjkl / wbe / 0^$ / gg G / ^u ^d"))
-          .child(div().text_color(t.accent).child("v/V"))
-          .child(div().text_color(t.muted).child("select"))
-          .child(div().text_color(t.accent).child("y/Enter"))
-          .child(div().text_color(t.muted).child("yank"))
-          .child(div().text_color(t.accent).child("/"))
-          .child(div().text_color(t.muted).child("search")),
+          .when(this.supported, (el) => el
+            .child(div().text_color(t.muted).child("hjkl / wbe / 0^$ / gg G / ^u ^d"))
+            .child(div().text_color(t.accent).child("v/V"))
+            .child(div().text_color(t.muted).child("select"))
+            .child(div().text_color(t.accent).child("y/Enter"))
+            .child(div().text_color(t.muted).child("yank"))
+            .child(div().text_color(t.accent).child("/"))
+            .child(div().text_color(t.muted).child("search")))
+          .when(!this.supported, (el) => el
+            .child(div().text_color(t.muted).child("Herdr 0.1.20 adds navigation · select with mouse, y/Enter copies the selection"))
+            .child(div().text_color(t.accent).child("/"))
+            .child(div().text_color(t.muted).child("search"))),
       )
       .child(
         h_flex()

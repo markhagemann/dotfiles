@@ -5,6 +5,7 @@ import { focused, layout, run, spaces, setShared, theme } from "herdr";
 const META = {
   cursor: { label: "Cursor", icon: "icons/cursor.svg", tint: true },
   claude: { label: "Claude", icon: "icons/claude.svg", tint: false },
+  opencode: { label: "OpenCode", icon: "icons/opencode.svg", tint: false },
 };
 
 function findNode(node, id) {
@@ -23,8 +24,8 @@ export default class AgentPanelBar extends View {
     const main = findNode(root, "main");
     const body = findNode(root, "panel-body");
     const isZoomed = Boolean(main?.hidden);
-    const active = body?.active === "claude" ? "claude" : "cursor";
-    const meta = META[active];
+    const active = body?.active ?? "cursor";
+    const meta = META[active] ?? META.cursor;
     const space = spaces().find((s) => s.active);
     const activeChild = (body?.children ?? []).find((c) => c.id === active);
     const panelTerm = activeChild?.content?.terminal ?? null;

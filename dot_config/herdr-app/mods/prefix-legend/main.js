@@ -1,6 +1,7 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { checking, closeOverlay, focused, nextCommand, props, run, setShared, theme } from "herdr";
+import { closeOverlay, focused, nextCommand, props, run, setShared, theme } from "herdr";
+import { checking, hasCommand, notifyUnsupported, sendKey } from "./compat.js";
 
 const MODIFIER_KEYS = new Set([
   "shift", "control", "alt", "platform", "super", "meta", "capslock", "fn",
@@ -32,6 +33,7 @@ const ROW_NAV = [
   { key: "g/G", label: "worktree", cmd: "mod.open", args: { name: "open-worktree" } },
   { key: ",", label: "cursor", panelToggle: "cursor" },
   { key: ".", label: "claude", panelToggle: "claude" },
+  { key: "/", label: "opencode", panelToggle: "opencode" },
   { key: "b", label: "btop", cmd: "mod.open", args: { name: "popup-btop" } },
   { key: "d", label: "docker", cmd: "mod.open", args: { name: "popup-lazydocker" } },
   { key: "`", label: "shell", cmd: "mod.open", args: { name: "popup-shell" } },
@@ -56,6 +58,7 @@ function resolveBinding(e) {
   if (key === "|" || (key === "\\" && shift)) return { cmd: "pane.split", args: { direction: "right" } };
   if (key === "-" && !shift) return { cmd: "pane.split", args: { direction: "down" } };
   if (key === "?" || (key === "/" && shift)) return { cmd: "app.help" };
+  if (key === "/" && !shift) return { panelToggle: "opencode" };
   if (key === ":" || (key === ";" && shift)) return { cmd: "app.palette" };
   if (key === "`" && !shift) return { cmd: "mod.open", args: { name: "popup-shell" } };
   if (key === "," && !shift) return { panelToggle: "cursor" };
@@ -130,20 +133,14 @@ export default class PrefixLegend extends View {
 
   sendPrefix() {
     this.close();
-    run("terminal.send_key", {
-      keys: "ctrl-a",
-      ...(this.terminal ? { terminal: this.terminal } : {}),
-    });
+    if (!sendKey("ctrl-a", this.terminal)) notifyUnsupported("Sending the prefix key");
   }
 
   dispatch(binding) {
     this.close();
     if (!binding) return;
     if (binding.sendPrefix) {
-      run("terminal.send_key", {
-        keys: "ctrl-a",
-        ...(this.terminal ? { terminal: this.terminal } : {}),
-      });
+      if (!sendKey("ctrl-a", this.terminal)) notifyUnsupported("Sending the prefix key");
       return;
     }
     if (binding.nav) {
@@ -161,6 +158,10 @@ export default class PrefixLegend extends View {
         terminal: this.terminal,
         at: Date.now(),
       });
+      return;
+    }
+    if (!hasCommand(binding.cmd)) {
+      notifyUnsupported(binding.cmd === "pane.rename" ? "Renaming a pane" : "Resizing a pane");
       return;
     }
     run(binding.cmd, binding.args ?? {});

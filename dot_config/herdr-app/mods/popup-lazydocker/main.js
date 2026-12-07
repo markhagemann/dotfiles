@@ -1,5 +1,6 @@
 import { View, div } from "gpui-kit";
-import { checking, closeOverlay, focused, hc, notify, openOverlay, props, spaces } from "herdr";
+import { closeOverlay, focused, hc, notify, openOverlay, props, spaces } from "herdr";
+import { checking } from "./compat.js";
 
 const CONFIG = { title: "lazydocker", argv: ["lazydocker"], width: 0.95, height: 0.95 };
 

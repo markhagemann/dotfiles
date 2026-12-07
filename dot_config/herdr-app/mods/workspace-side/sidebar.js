@@ -1,4 +1,5 @@
-import { layout, layoutOptions, run, setShared, shared, window } from "herdr";
+import { layout, run, setShared, shared, window } from "herdr";
+import { layoutOptions } from "./compat.js";
 
 export const SIDEBAR = { id: "sidebar" };
 export const DEFAULT_SIDEBAR_WIDTH = 268;

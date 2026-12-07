@@ -386,6 +386,16 @@
                               "agent": "claude"
                             }
                           }
+                        },
+                        {
+                          "id": "opencode",
+                          "type": "block",
+                          "content": {
+                            "mod": "agent-panel-slot",
+                            "props": {
+                              "agent": "opencode"
+                            }
+                          }
                         }
                       ],
                       "active": "cursor"

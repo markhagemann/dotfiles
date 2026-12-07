@@ -1,12 +1,18 @@
 import { View, div, svg, image } from "gpui-kit";
 import { Button, h_flex, Scrollbar, ScrollHandle } from "gpui-base";
-import { spaces, panes, terminals, focused, checking, hc, nextCommand, notify, run, openOverlay, theme, window, shared, setShared, layout, settings } from "herdr";
+import { spaces, panes, terminals, focused, hc, nextCommand, notify, run, openOverlay, theme, window, shared, setShared, layout, settings, knownAgents } from "herdr";
+import { checking } from "./compat.js";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, sidebarWidthKey, resizeSidebar, rememberWidth, toggleSidebar, hideSidebar, showSidebar } from "./sidebar.js";
 
+// `key` is the name `knownAgents()` reports; `cmd` is the fallback program.
 const PANEL_AGENTS = [
-  { id: "cursor", label: "Cursor", cmd: "agent", icon: "icons/cursor.svg", tint: true, width: 76 },
-  { id: "claude", label: "Claude", cmd: "claude", icon: "icons/claude.svg", tint: false, width: 78 },
+  { id: "cursor", key: "cursor", label: "Cursor", cmd: "cursor-agent", icon: "icons/cursor.svg", tint: true, width: 76 },
+  { id: "claude", key: "claude", label: "Claude", cmd: "claude", icon: "icons/claude.svg", tint: false, width: 78 },
+  { id: "opencode", key: "opencode", label: "OpenCode", cmd: "opencode", icon: "icons/opencode.svg", tint: false, width: 86 },
 ];
+
+const quoteArg = (s) => /^[A-Za-z0-9_@%+=:,./-]+$/.test(s) ? s : `'${String(s).replace(/'/g, "'\\''")}'`;
+const commandLine = (argv) => (argv?.length ? argv : []).map(quoteArg).join(" ");
 
 // Same as the agents mod: drops a status glyph, keeps a leading bracket or quote.
 const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}\p{Ps}\p{Pi}]+/u, "").replace(/^\[ [!.] \] /, "").trim();
@@ -92,6 +98,13 @@ export default class Tabs extends View {
     this.lastLayoutSig = null;
     this.tabZoomHidPanel = null;
 
+    try {
+      const cached = JSON.parse(localStorage.getItem("agentInfo") ?? "null");
+      this.agentInfo = cached && typeof cached === "object" && !Array.isArray(cached) ? cached : null;
+    } catch {
+      this.agentInfo = null;
+    }
+
     if (!checking()) {
       cx.spawn(async cx => {
         for (;;) {
@@ -102,9 +115,43 @@ export default class Tabs extends View {
           else if (command === "go_right") this.go("right", cx);
           else if (command === "toggle_cursor") this.toggleAgent(spaces().find(s => s.active), "cursor", cx);
           else if (command === "toggle_claude") this.toggleAgent(spaces().find(s => s.active), "claude", cx);
+          else if (command === "toggle_opencode") this.toggleAgent(spaces().find(s => s.active), "opencode", cx);
         }
       });
+      this.refreshAgentInfo(cx);
+      cx.timer.every(300000, cx => this.refreshAgentInfo(cx));
     }
+  }
+
+  // Which of PANEL_AGENTS this machine can actually run. Cached so the first
+  // frame after a restart doesn't flash buttons that are about to disappear.
+  refreshAgentInfo(cx) {
+    cx.spawn(async cx => {
+      try {
+        const list = await knownAgents();
+        const info = {};
+        for (const agent of list) {
+          info[agent.key] = {
+            installed: Boolean(agent.installed),
+            run: Array.isArray(agent.run) ? agent.run : null,
+          };
+        }
+        const before = JSON.stringify(this.agentInfo);
+        this.agentInfo = info;
+        if (JSON.stringify(info) !== before) {
+          try { localStorage.setItem("agentInfo", JSON.stringify(info)); } catch {}
+          this.lastLayoutSig = null;
+          cx.notify();
+        }
+      } catch {
+        // An older core can't answer: keep the cached (or all) buttons.
+      }
+    });
+  }
+
+  availableAgents() {
+    if (!this.agentInfo) return PANEL_AGENTS;
+    return PANEL_AGENTS.filter(a => this.agentInfo[a.key]?.installed);
   }
 
   activePanelTerminal(root) {
@@ -291,6 +338,20 @@ export default class Tabs extends View {
       body.active = active;
       changed = true;
     }
+    // The agent panel predates OpenCode: give any newly supported agent a slot
+    // even when the layout file has none.
+    body.children = body.children ?? [];
+    for (const agent of PANEL_AGENTS) {
+      if (!body.children.some(c => c.id === agent.id)) {
+        body.children.push({ id: agent.id, type: "block", content: slotContent(agent.id, null) });
+        changed = true;
+      }
+    }
+    const avail = this.availableAgents();
+    if (avail.length && !avail.some(a => a.id === body.active) && !avail.some(a => a.id === active)) {
+      body.active = avail.find(a => Boolean(spaceId && map[`${spaceId}:${a.id}`]))?.id ?? avail[0].id;
+      changed = true;
+    }
     for (const agent of PANEL_AGENTS) {
       const child = (body.children ?? []).find(c => c.id === agent.id);
       if (!child) continue;
@@ -327,9 +388,14 @@ export default class Tabs extends View {
     if (checking() || !space) return;
     const agent = PANEL_AGENTS.find(a => a.id === agentId);
     if (!agent) return;
+    const info = this.agentInfo?.[agent.key];
     const key = `${space.id}:${agent.id}`;
     const map = panelTerminalMap(terminals());
     const existing = map[key] ?? null;
+    if (this.agentInfo && info && !info.installed && !existing) {
+      notify({ title: `${agent.label} is not installed`, body: `Install it, or add it to programs.json.`, level: "warning" });
+      return;
+    }
 
     this.tabZoomHidPanel = null;
     if (shared("agentPanel.zoomed") === "tab") setShared("agentPanel.zoomed", null);
@@ -356,9 +422,10 @@ export default class Tabs extends View {
 
     const cwd = this.resolveCwd(space);
     const machine = space.machine ?? null;
+    const command = commandLine(info?.run?.length ? info.run : [agent.cmd]);
     const launchCmd = agent.id === "cursor"
-      ? `printf '\\033]7501;state=idle:app=cursor\\007'; exec ${agent.cmd}`
-      : `exec ${agent.cmd}`;
+      ? `printf '\\033]7501;state=idle:app=cursor\\007'; exec ${command}`
+      : `exec ${command}`;
     const shell = machine ? ["sh", "-lc", launchCmd] : ["/bin/zsh", "-lc", launchCmd];
 
     cx.spawn(async cx => {
@@ -507,7 +574,7 @@ export default class Tabs extends View {
   syncPanel(root, space, panel, body, map) {
     if (checking() || !space || !panel || !body) return;
     const now = shownPanel(panel, body);
-    const validIds = PANEL_AGENTS.map(a => a.id);
+    const validIds = this.availableAgents().map(a => a.id);
 
     // Detect if a displayed panel terminal exited; hide panel and clear slot.
     let activeExited = false;
@@ -550,6 +617,7 @@ export default class Tabs extends View {
 
   render(cx) {
     const t = theme();
+    const panelAgents = this.availableAgents();
     const space = spaces().find(p => p.active);
     const shown = space?.tabs ?? [];
     const active = shown.findIndex(tab => tab.active);
@@ -585,8 +653,8 @@ export default class Tabs extends View {
     const captionWidth = w?.buttons && compact ? 3 * 20 + 2 * 4 : captions;
     const tabRoom = rowWidth - left - right - restore - captionWidth - 28;
     // Keep room for the active tab before giving any of it to the panels.
-    const panelWidths = PANEL_AGENTS.reduce((sum, a) => sum + a.width, 0);
-    const iconWidths = PANEL_AGENTS.length * 32;
+    const panelWidths = panelAgents.reduce((sum, a) => sum + a.width, 0);
+    const iconWidths = panelAgents.length * 32;
     const panelLabels = tabRoom >= 110 + panelWidths;
     const panelIcons = panelLabels || tabRoom >= 110 + iconWidths;
     const tabWidth = tabRoom - (panelLabels ? panelWidths : panelIcons ? iconWidths : 0);
@@ -674,7 +742,9 @@ export default class Tabs extends View {
         this.rowWidth = width;
         cx.notify();
       })
-      .on_window_mouse_move(e => { if (e.pressed_button !== "left") this.pressed = null; })
+      .when(true, el => typeof el.on_window_mouse_move === "function"
+        ? el.on_window_mouse_move(e => { if (e.pressed_button !== "left") this.pressed = null; })
+        : el)
       .on_mouse_up("left", () => { this.pressed = null; })
       .on_scroll_wheel(e => this.wheel(e))
       .when(Boolean(sidebar?.hidden), el => el.child(h_flex().h(TAB_HEIGHT).self_end().flex_none().items_center()
@@ -691,7 +761,7 @@ export default class Tabs extends View {
         .child(button("tab-new", svg("mods/workspace-chrome/plus.svg").size(15), "New tab", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }))))
       .child(div().flex_1())
       .child(h_flex().h(TAB_HEIGHT).self_end().flex_none().items_center().gap(2)
-        .when(panelIcons, el => el.children(PANEL_AGENTS.map(panelButton)))
+        .when(panelIcons, el => el.children(panelAgents.map(panelButton)))
         .when(w?.buttons, el => el.child(h_flex().ml(compact ? 0 : 16).gap(compact ? 4 : 8).flex_none()
           .child(button("minimize", windowIcon("min"), "Minimize", () => run("window.minimize"), !windows, captionSize))
           .child(button("maximize", windowIcon(w.maximized ? "restore" : "max"), w.maximized ? "Restore" : "Maximize", () => run("window.maximize"), !windows, captionSize))

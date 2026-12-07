@@ -3,15 +3,16 @@ import { h_flex, v_flex } from "gpui-base";
 import { props, spaces, shared, setShared, theme } from "herdr";
 
 const META = {
-  cursor: { label: "Cursor", cmd: "agent", icon: "icons/cursor.svg", tint: true },
+  cursor: { label: "Cursor", cmd: "cursor-agent", icon: "icons/cursor.svg", tint: true },
   claude: { label: "Claude", cmd: "claude", icon: "icons/claude.svg", tint: false },
+  opencode: { label: "OpenCode", cmd: "opencode", icon: "icons/opencode.svg", tint: false },
 };
 
 export default class AgentPanelSlot extends View {
   render() {
     const t = theme();
-    const id = props()?.agent === "claude" ? "claude" : "cursor";
-    const meta = META[id];
+    const id = String(props()?.agent ?? "cursor");
+    const meta = META[id] ?? META.cursor;
     const space = spaces().find((s) => s.active);
     const key = space ? `${space.id}:${id}` : null;
     const busy = key && shared("agentPanel.busy") === key;

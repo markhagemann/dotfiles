@@ -1,6 +1,7 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { checking, closeOverlay, exec, home, nextCommand, props, readTextFile, run, settings, shared, setShared, spaces, theme } from "herdr";
+import { closeOverlay, exec, home, nextCommand, props, readTextFile, run, settings, shared, setShared, spaces, theme } from "herdr";
+import { checking } from "./compat.js";
 
 const CONFIG_REL = "/.config/herdr/plugins/config/sessionizer/config.toml";
 const CACHE_KEY = "sessionizer.projects";

@@ -1,6 +1,7 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { checking, closeOverlay, focused, panes, props, run, theme } from "herdr";
+import { closeOverlay, focused, panes, props, run, theme } from "herdr";
+import { checking } from "./compat.js";
 
 export default class ConfirmClosePane extends View {
   init(_props, cx) {

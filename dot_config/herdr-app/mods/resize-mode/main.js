@@ -1,6 +1,7 @@
 import { View, div } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { closeOverlay, focused, props, run, theme } from "herdr";
+import { hasCommand, notifyUnsupported } from "./compat.js";
 
 const DIRECTIONS = {
   h: "left",
@@ -16,8 +17,10 @@ const DIRECTIONS = {
 export default class ResizeMode extends View {
   init(_props, cx) {
     this.pane = focused()?.pane ?? null;
+    this.supported = hasCommand("pane.resize");
     this.handle = cx.focus_handle();
     this.handle.focus();
+    if (!this.supported) notifyUnsupported("Resizing panes from a popup");
   }
 
   close() {
@@ -38,6 +41,7 @@ export default class ResizeMode extends View {
         }
         const direction = DIRECTIONS[e.key];
         if (!direction) return;
+        if (!this.supported) { cx.stop_propagation(); return; }
         const px = e.modifiers?.shift ? 80 : 40;
         run("pane.resize", { direction, ...(this.pane ? { pane: this.pane } : {}), px });
         cx.stop_propagation();
@@ -50,6 +54,6 @@ export default class ResizeMode extends View {
       .bg(t.popover)
       .text_size(12.5)
       .child(div().font_semibold().text_color(t.accent).child("Resize pane"))
-      .child(div().text_color(t.muted).child("h / j / k / l  ·  Esc done"));
+      .child(div().text_color(t.muted).child(this.supported ? "h / j / k / l  ·  Esc done" : "needs Herdr 0.1.20  ·  Esc closes"));
   }
 }

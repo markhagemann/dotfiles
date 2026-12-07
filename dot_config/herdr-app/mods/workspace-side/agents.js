@@ -1,10 +1,12 @@
 import { div, image, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { agents, terminals, panes, focused, spaces, hc, run, shared, setShared, setAgentOrder, window, layoutOptions } from "herdr";
+import { agents, terminals, panes, focused, spaces, hc, run, shared, setShared, setAgentOrder, window } from "herdr";
+import { layoutOptions, windowVisible } from "./compat.js";
 
 const PANEL_META = {
   cursor: { key: "cursor", name: "Cursor", icon: "icons/cursor.svg", tint: true, agent: true },
   claude: { key: "claude", name: "Claude", icon: "icons/claude.svg", tint: false, agent: true },
+  opencode: { key: "opencode", name: "OpenCode", icon: "icons/opencode.svg", tint: false, agent: true },
 };
 
 export function allAgents() {
@@ -141,7 +143,7 @@ export class AgentList {
     catch { this.changed = {}; }
     if (!this.changed || typeof this.changed !== "object" || Array.isArray(this.changed)) this.changed = {};
 
-    if (persist) cx.timer.every(30000, cx => { if (window()?.visible && allAgents().length) cx.notify(); });
+    if (persist) cx.timer.every(30000, cx => { if (windowVisible() && allAgents().length) cx.notify(); });
   }
 
   restorePins(all) {

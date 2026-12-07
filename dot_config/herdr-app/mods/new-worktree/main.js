@@ -1,5 +1,6 @@
 import { View, div } from "gpui-kit";
-import { checking, closeOverlay, focused, openOverlay, props } from "herdr";
+import { closeOverlay, focused, openOverlay, props } from "herdr";
+import { checking } from "./compat.js";
 
 export default class NewWorktree extends View {
   init(_props, cx) {
