@@ -20,6 +20,7 @@
     ../../modules/nixos/desktop/kde.nix
     ../../modules/nixos/desktop/niri.nix
     ../../modules/nixos/desktop/mangowc.nix
+    ../../modules/nixos/desktop/umbriel.nix
     ../../modules/nixos/desktop/dms.nix
     ../../modules/nixos/desktop/wayland.nix
     ../../modules/nixos/utility/display-switch
@@ -104,6 +105,8 @@
         niri.outputs = monitors;
         mango.enable = false;
         mango.outputs = monitors;
+        umbriel.enable = true;
+        umbriel.outputs = monitors;
         kde.enable = false;
         fonts.enable = true;
         wayland.enable = true;
@@ -133,7 +136,10 @@
       };
     };
   };
-  # programs.gamescope.enable = true;
+  # programs.gamescope = {
+  #   enable = true;
+  #   capSysNice = true;
+  # };
   programs.gpu-screen-recorder = {
     enable = true;
     ui.enable = true;

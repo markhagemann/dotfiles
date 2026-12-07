@@ -278,7 +278,10 @@
   soundNewNotification = true;
   soundVolumeChanged = true;
   soundPluggedIn = true;
-  acMonitorTimeout = 0;
+  # Turn off displays after 5 minutes on AC
+  acMonitorTimeout = 300;
+  # Turn off displays 1 minute after lock on AC
+  acPostLockMonitorTimeout = 60;
   acLockTimeout = 0;
   acSuspendTimeout = 0;
   acSuspendBehavior = 0;

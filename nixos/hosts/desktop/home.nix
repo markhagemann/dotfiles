@@ -13,6 +13,7 @@
     ../../modules/home-manager/desktop/kde.nix
     ../../modules/home-manager/desktop/niri
     ../../modules/home-manager/desktop/mango
+    ../../modules/home-manager/desktop/umbriel
     ../../modules/home-manager/desktop/browsers/firefox.nix
     ../../modules/home-manager/desktop/programs/spotify/default.nix
     ../../modules/home-manager/desktop/programs/spotify/spicetify.nix
@@ -27,7 +28,7 @@
     inputs.mango.hmModules.mango
   ];
 
-  # Toggle between Niri, Mango, and KDE based on system config
+  # Toggle between Niri, Mango, Umbriel, and KDE based on system config
   modules.desktop.niri.enable = osConfig.modules.desktop.niri.enable or false;
   modules.desktop.niri.outputs = osConfig.modules.desktop.niri.outputs or [ ];
   modules.desktop.niri.customThemeFile = "${config.home.homeDirectory}/.config/DankMaterialShell/themes/tokyonight-moon.json";
@@ -35,13 +36,20 @@
   modules.desktop.mango.enable = osConfig.modules.desktop.mango.enable or false;
   modules.desktop.mango.outputs = osConfig.modules.desktop.mango.outputs or [ ];
 
+  modules.desktop.umbriel.enable = osConfig.modules.desktop.umbriel.enable or false;
+  modules.desktop.umbriel.outputs = osConfig.modules.desktop.umbriel.outputs or [ ];
+
   modules.desktop.kde.enable = osConfig.modules.desktop.kde.enable or false;
 
-  # Enable dms for niri/mango, not for kde
+  # Enable dms for niri/mango/umbriel, not for kde
   modules.desktop.dms.enable =
-    osConfig.modules.desktop.niri.enable or osConfig.modules.desktop.mango.enable or false;
+    osConfig.modules.desktop.niri.enable
+    or osConfig.modules.desktop.mango.enable
+    or osConfig.modules.desktop.umbriel.enable
+    or false;
   modules.desktop.dms.monitors =
-    osConfig.modules.desktop.niri.outputs or (osConfig.modules.desktop.mango.outputs or [ ]);
+    osConfig.modules.desktop.niri.outputs
+    or (osConfig.modules.desktop.mango.outputs or (osConfig.modules.desktop.umbriel.outputs or [ ]));
 
   home.homeDirectory = "/home/mark";
   home.packages = with pkgs; [

@@ -12,12 +12,14 @@ let
   jsonFormat = pkgs.formats.json { };
   settingsBase = import ./niri/settings-base.nix;
 
-  # Try to get monitors from NixOS config (niri or mango), fallback to empty list
+  # Try to get monitors from NixOS config (niri, mango, or umbriel), fallback to empty list
   monitors =
     if osConfig != null && osConfig.modules.desktop.niri.outputs != null then
       osConfig.modules.desktop.niri.outputs
     else if osConfig != null && osConfig.modules.desktop.mango.outputs != null then
       osConfig.modules.desktop.mango.outputs
+    else if osConfig != null && osConfig.modules.desktop.umbriel.outputs != null then
+      osConfig.modules.desktop.umbriel.outputs
     else
       [ ];
 
