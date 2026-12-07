@@ -90,6 +90,7 @@ export default class Tabs extends View {
     this.lastNavAt = 0;
     this.lastTabPane = null;
     this.lastLayoutSig = null;
+    this.tabZoomHidPanel = null;
 
     if (!checking()) {
       cx.spawn(async cx => {
@@ -127,8 +128,13 @@ export default class Tabs extends View {
     const inTab = Boolean(focus?.pane && tabPanes.some(p => p.pane === focus.pane));
     if (!inTab) {
       if (direction === "left" && tabPanes.length > 0) {
+        const main = findNode(root, "main");
+        if (main?.hidden) this.unzoomPanel(root);
         const target = tabPanes.find(p => p.pane === this.lastTabPane) ?? tabPanes[tabPanes.length - 1];
-        if (target?.pane) run("pane.focus", { pane: target.pane });
+        if (target?.pane) {
+          if (main?.hidden) cx.timer.after(40, () => run("pane.focus", { pane: target.pane }));
+          else run("pane.focus", { pane: target.pane });
+        }
       }
       return;
     }
@@ -169,14 +175,114 @@ export default class Tabs extends View {
     localStorage.setItem("panels", JSON.stringify({ ...panels, [spaceId]: value }));
   }
 
-  applyPanel(root, spaceId, map, { hidden, active } = {}) {
+  unzoomPanel(root, { hidePanel = false } = {}) {
     if (checking() || !root) return false;
     const next = JSON.parse(JSON.stringify(root));
+    const main = findNode(next, "main");
+    const panel = findNode(next, "panel");
+    if (!main?.hidden || !panel) return false;
+
+    const backup = shared("agentPanel.zoomBackup");
+    main.hidden = false;
+    panel.size = backup?.size ?? { px: 731 };
+    panel.max = backup?.max ?? 1000;
+    if (hidePanel) panel.hidden = true;
+    setShared("agentPanel.zoomBackup", null);
+    setShared("agentPanel.zoomed", null);
+    this.lastLayoutSig = null;
+    run("layout.set", { layout: next });
+    return true;
+  }
+
+  toggleZoom(space, { pane: hintPane = null, terminal: hintTerminal = null } = {}, cx) {
+    if (checking() || !space) return;
+    const root = layout();
+    const main = findNode(root, "main");
+    const panel = findNode(root, "panel");
+    const body = findNode(root, "panel-body");
+    const panelTerm = this.activePanelTerminal(root);
+
+    // 1. Currently zoomed into the right-side agent panel -> restore split with main.
+    if (main?.hidden) {
+      this.unzoomPanel(root);
+      if (panelTerm) cx.timer.after(40, () => run("pane.focus", { terminal: panelTerm }));
+      return;
+    }
+
+    const activeTab = space.tabs?.find(t => t.active);
+    const tabPanes = activeTab ? panes().filter(p => p.tab === activeTab.id) : [];
+    const focus = focused();
+    const effectivePane = hintPane ?? focus?.pane ?? null;
+    const effectiveTerm = hintTerminal ?? focus?.terminal ?? null;
+    const inTab = Boolean(effectivePane && tabPanes.some(p => p.pane === effectivePane));
+
+    // 2. Focused inside the right-side agent panel -> zoom panel to full sheet width.
+    if (!inTab && panel && !panel.hidden && (panelTerm === effectiveTerm || !effectivePane)) {
+      const next = JSON.parse(JSON.stringify(root));
+      const nextMain = findNode(next, "main");
+      const nextPanel = findNode(next, "panel");
+      if (!nextMain || !nextPanel) return;
+      setShared("agentPanel.zoomBackup", { size: nextPanel.size ?? { px: 731 }, max: nextPanel.max ?? 1000 });
+      nextMain.hidden = true;
+      delete nextPanel.size;
+      delete nextPanel.max;
+      setShared("agentPanel.zoomed", "panel");
+      this.lastLayoutSig = null;
+      run("layout.set", { layout: next });
+      if (panelTerm) cx.timer.after(40, () => run("pane.focus", { terminal: panelTerm }));
+      return;
+    }
+
+    // 3. Focused on a tab pane inside main.
+    const target = tabPanes.find(p => p.pane === effectivePane) ?? tabPanes.find(p => p.focused) ?? tabPanes[0];
+    if (!target) return;
+
+    const isPaneZoomed = Boolean(target.zoomed);
+    const didHidePanel = Boolean(this.tabZoomHidPanel && this.tabZoomHidPanel.spaceId === space.id);
+
+    if (isPaneZoomed || didHidePanel) {
+      if (isPaneZoomed) run("pane.zoom", { pane: target.pane });
+      if (didHidePanel) {
+        const restoreAgent = this.tabZoomHidPanel.agentId;
+        this.tabZoomHidPanel = null;
+        this.lastLayoutSig = null;
+        this.applyPanel(layout(), space.id, panelTerminalMap(terminals()), { hidden: false, active: restoreAgent });
+      }
+      setShared("agentPanel.zoomed", null);
+      cx.timer.after(40, () => run("pane.focus", { pane: target.pane }));
+      return;
+    }
+
+    const hasPanel = Boolean(panel && !panel.hidden);
+    if (tabPanes.length <= 1 && !hasPanel) return;
+    if (tabPanes.length > 1) run("pane.zoom", { pane: target.pane });
+    if (hasPanel) {
+      this.tabZoomHidPanel = { spaceId: space.id, agentId: body?.active ?? "cursor", paneId: target.pane };
+      this.lastLayoutSig = null;
+      run("layout.hide", { id: "panel" });
+      setShared("agentPanel.zoomed", "tab");
+    }
+    cx.timer.after(40, () => run("pane.focus", { pane: target.pane }));
+  }
+
+  applyPanel(root, spaceId, map, { hidden, active, restoreMain = false } = {}) {
+    if (checking() || !root) return false;
+    const next = JSON.parse(JSON.stringify(root));
+    const main = findNode(next, "main");
     const panel = findNode(next, "panel");
     const body = findNode(next, "panel-body");
     if (!panel || !body) return false;
 
     let changed = false;
+    if (restoreMain && main?.hidden) {
+      const backup = shared("agentPanel.zoomBackup");
+      main.hidden = false;
+      panel.size = backup?.size ?? { px: 731 };
+      panel.max = backup?.max ?? 1000;
+      setShared("agentPanel.zoomBackup", null);
+      setShared("agentPanel.zoomed", null);
+      changed = true;
+    }
     if (typeof hidden === "boolean" && Boolean(panel.hidden) !== hidden) {
       panel.hidden = hidden;
       changed = true;
@@ -198,6 +304,7 @@ export default class Tabs extends View {
     if (!changed) return false;
 
     const sig = JSON.stringify({
+      mainHidden: Boolean(main?.hidden),
       hidden: Boolean(panel.hidden),
       active: body.active,
       slots: (body.children ?? []).map(c => [c.id, c.content]),
@@ -224,6 +331,8 @@ export default class Tabs extends View {
     const map = panelTerminalMap(terminals());
     const existing = map[key] ?? null;
 
+    this.tabZoomHidPanel = null;
+    if (shared("agentPanel.zoomed") === "tab") setShared("agentPanel.zoomed", null);
     this.savePanel(space.id, agent.id);
     this.lastLayoutSig = null;
 
@@ -298,8 +407,12 @@ export default class Tabs extends View {
 
   hidePanel(space) {
     if (space) this.savePanel(space.id, null);
+    this.tabZoomHidPanel = null;
+    if (shared("agentPanel.zoomed") === "tab") setShared("agentPanel.zoomed", null);
     this.lastLayoutSig = null;
-    run("layout.hide", { id: "panel" });
+    const root = layout();
+    const restoredMain = this.unzoomPanel(root, { hidePanel: true });
+    if (!restoredMain) run("layout.hide", { id: "panel" });
     // If focus was inside the hidden panel, return focus to the active tab.
     const activeTab = space?.tabs?.find(t => t.active);
     const tabPanes = activeTab ? panes().filter(p => p.tab === activeTab.id) : [];
@@ -345,6 +458,8 @@ export default class Tabs extends View {
       this.openAgent(targetSpace, action.agent, cx, { restart: false });
     } else if (action.type === "restart") {
       this.openAgent(targetSpace, action.agent, cx, { restart: true });
+    } else if (action.type === "zoom") {
+      this.toggleZoom(targetSpace, action, cx);
     }
   }
 
@@ -408,10 +523,12 @@ export default class Tabs extends View {
       const switching = this.space !== undefined;
       this.space = space.id;
       this.lastLayoutSig = null;
+      this.tabZoomHidPanel = null;
+      if (shared("agentPanel.zoomed") === "tab") setShared("agentPanel.zoomed", null);
       const stored = savedPanels()[space.id] ?? null;
       const want = validIds.includes(stored) && map[`${space.id}:${stored}`] ? stored : null;
       if (switching) {
-        this.applyPanel(root, space.id, map, { hidden: !want, active: want ?? body.active });
+        this.applyPanel(root, space.id, map, { hidden: !want, active: want ?? body.active, restoreMain: true });
         return;
       }
     }
@@ -419,7 +536,7 @@ export default class Tabs extends View {
     if (activeExited) {
       this.savePanel(space.id, null);
       this.lastLayoutSig = null;
-      this.applyPanel(root, space.id, map, { hidden: true });
+      this.applyPanel(root, space.id, map, { hidden: true, restoreMain: true });
       return;
     }
 

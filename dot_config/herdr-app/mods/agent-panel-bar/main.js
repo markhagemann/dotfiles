@@ -19,7 +19,10 @@ function findNode(node, id) {
 export default class AgentPanelBar extends View {
   render() {
     const t = theme();
-    const body = findNode(layout(), "panel-body");
+    const root = layout();
+    const main = findNode(root, "main");
+    const body = findNode(root, "panel-body");
+    const isZoomed = Boolean(main?.hidden);
     const active = body?.active === "claude" ? "claude" : "cursor";
     const meta = META[active];
     const space = spaces().find((s) => s.active);
@@ -74,7 +77,42 @@ export default class AgentPanelBar extends View {
       .when(Boolean(space?.name), (el) =>
         el.child(div().min_w(0).truncate().text_size(11.5).text_color(t.dim).child(`· ${space.name}`))
       )
+      .when(isZoomed, (el) =>
+        el.child(
+          h_flex()
+            .id("agent-panel-zoomed-pill")
+            .flex_none()
+            .h(20)
+            .px(7)
+            .gap(5)
+            .items_center()
+            .rounded(6)
+            .bg(t.accent + "24")
+            .text_size(11)
+            .font_medium()
+            .text_color(t.accent)
+            .cursor_pointer()
+            .hover((s) => s.bg(t.accent + "38"))
+            .tooltip("Unzoom panel")
+            .on_click((_e, cx) => {
+              cx.stop_propagation();
+              setShared("agentPanel.action", { type: "zoom", terminal: panelTerm, at: Date.now() });
+            })
+            .child(svg("mods/pane/unzoom.svg").size(12))
+            .child("Zoomed")
+        )
+      )
       .child(div().flex_1())
+      .child(
+        btn(
+          "agent-panel-zoom",
+          isZoomed ? "Unzoom panel" : "Zoom panel",
+          svg(`mods/pane/${isZoomed ? "unzoom" : "zoom"}.svg`).size(12),
+          () => {
+            setShared("agentPanel.action", { type: "zoom", terminal: panelTerm, at: Date.now() });
+          }
+        )
+      )
       .child(
         btn("agent-panel-restart", `Restart ${meta.label}`, "Restart", () => {
           if (!space) return;

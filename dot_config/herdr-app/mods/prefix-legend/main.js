@@ -14,7 +14,7 @@ const ROW_PANES = [
   { key: "h/j/k/l", label: "focus" },
   { key: "H/J/K/L", label: "resize" },
   { key: "W", label: "resize mode", cmd: "mod.open", args: { name: "resize-mode" } },
-  { key: "z", label: "zoom", cmd: "pane.zoom" },
+  { key: "z", label: "zoom", zoom: true },
   { key: "P", label: "rename pane", cmd: "pane.rename" },
   { key: "x", label: "close", cmd: "mod.open", args: { name: "confirm-close-pane" } },
   { key: "[/]", label: "copy", cmd: "mod.open", args: { name: "copy-mode" } },
@@ -96,7 +96,7 @@ function resolveBinding(e) {
     case "b": return { cmd: "mod.open", args: { name: "popup-btop" } };
     case "d": return { cmd: "mod.open", args: { name: "popup-lazydocker" } };
     case "x": return { cmd: "mod.open", args: { name: "confirm-close-pane" } };
-    case "z": return { cmd: "pane.zoom" };
+    case "z": return { zoom: true };
     case "c": return { cmd: "tab.new" };
     case "n": return { cmd: "tab.next" };
     case "p": return { cmd: "tab.prev" };
@@ -106,7 +106,9 @@ function resolveBinding(e) {
 
 export default class PrefixLegend extends View {
   init(_props, cx) {
-    this.terminal = focused()?.terminal ?? null;
+    const f = focused();
+    this.terminal = f?.terminal ?? null;
+    this.pane = f?.pane ?? null;
     this.handle = cx.focus_handle();
     this.handle.focus();
     if (checking()) return;
@@ -152,6 +154,15 @@ export default class PrefixLegend extends View {
       setShared("agentPanel.action", { type: "toggle", agent: binding.panelToggle, at: Date.now() });
       return;
     }
+    if (binding.zoom) {
+      setShared("agentPanel.action", {
+        type: "zoom",
+        pane: this.pane,
+        terminal: this.terminal,
+        at: Date.now(),
+      });
+      return;
+    }
     run(binding.cmd, binding.args ?? {});
   }
 
@@ -165,11 +176,19 @@ export default class PrefixLegend extends View {
       .rounded(4)
       .child(div().font_semibold().text_color(t.accent).child(item.key))
       .child(div().text_color(t.muted).child(item.label));
-    if (!item.cmd && !item.panelToggle) return el;
+    if (!item.cmd && !item.panelToggle && !item.zoom) return el;
     return el
       .cursor_pointer()
       .hover((s) => s.bg(t.hover))
-      .on_click(() => this.dispatch(item.panelToggle ? { panelToggle: item.panelToggle } : { cmd: item.cmd, args: item.args }));
+      .on_click(() =>
+        this.dispatch(
+          item.zoom
+            ? { zoom: true }
+            : item.panelToggle
+              ? { panelToggle: item.panelToggle }
+              : { cmd: item.cmd, args: item.args }
+        )
+      );
   }
 
   render() {
