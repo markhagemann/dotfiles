@@ -247,7 +247,10 @@ export default class Tabs extends View {
 
     const cwd = this.resolveCwd(space);
     const machine = space.machine ?? null;
-    const shell = machine ? ["sh", "-lc", `exec ${agent.cmd}`] : ["/bin/zsh", "-lc", `exec ${agent.cmd}`];
+    const launchCmd = agent.id === "cursor"
+      ? `printf '\\033]7501;state=idle:app=cursor\\007'; exec ${agent.cmd}`
+      : `exec ${agent.cmd}`;
+    const shell = machine ? ["sh", "-lc", launchCmd] : ["/bin/zsh", "-lc", launchCmd];
 
     cx.spawn(async cx => {
       try {
@@ -327,6 +330,17 @@ export default class Tabs extends View {
       this.hidePanel(targetSpace);
     } else if (action.type === "toggle") {
       this.toggleAgent(targetSpace, action.agent, cx);
+    } else if (action.type === "focus") {
+      if (targetSpace && !targetSpace.active) {
+        this.savePanel(targetSpace.id, action.agent);
+        run("space.select", { id: targetSpace.id });
+        cx.timer.after(50, cx => {
+          const fresh = spaces().find(s => s.id === targetSpace.id) ?? targetSpace;
+          this.openAgent(fresh, action.agent, cx, { restart: false });
+        });
+      } else {
+        this.openAgent(targetSpace, action.agent, cx, { restart: false });
+      }
     } else if (action.type === "start") {
       this.openAgent(targetSpace, action.agent, cx, { restart: false });
     } else if (action.type === "restart") {

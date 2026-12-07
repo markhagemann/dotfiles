@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "command": "./hooks/herdr-status.sh idle"
+      }
+    ],
+    "beforeSubmitPrompt": [
+      {
+        "command": "./hooks/herdr-status.sh working"
+      }
+    ],
+    "preToolUse": [
+      {
+        "command": "./hooks/herdr-status.sh working"
+      }
+    ],
+    "stop": [
+      {
+        "command": "./hooks/herdr-status.sh done"
+      }
+    ],
+    "sessionEnd": [
+      {
+        "command": "./hooks/herdr-status.sh idle"
+      }
+    ]
+  }
+}

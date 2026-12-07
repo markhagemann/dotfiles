@@ -1,6 +1,6 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { layout, spaces, setShared, theme } from "herdr";
+import { focused, layout, run, spaces, setShared, theme } from "herdr";
 
 const META = {
   cursor: { label: "Cursor", icon: "icons/cursor.svg", tint: true },
@@ -23,9 +23,12 @@ export default class AgentPanelBar extends View {
     const active = body?.active === "claude" ? "claude" : "cursor";
     const meta = META[active];
     const space = spaces().find((s) => s.active);
+    const activeChild = (body?.children ?? []).find((c) => c.id === active);
+    const panelTerm = activeChild?.content?.terminal ?? null;
+    const isFocused = Boolean(panelTerm && focused()?.terminal === panelTerm);
 
     const pic = meta.tint
-      ? svg(meta.icon).size(14).flex_none().text_color(t.foreground)
+      ? svg(meta.icon).size(14).flex_none().text_color(isFocused ? t.foreground : t.muted)
       : image(meta.icon).size(14).flex_none();
 
     const btn = (id, label, iconEl, onClick) =>
@@ -42,7 +45,10 @@ export default class AgentPanelBar extends View {
         .hover((s) => s.bg(t.hover).text_color(t.foreground))
         .accessibility_label(label)
         .tooltip(label)
-        .on_click(onClick)
+        .on_click((e, cx) => {
+          cx.stop_propagation();
+          onClick();
+        })
         .child(iconEl);
 
     return h_flex()
@@ -51,11 +57,20 @@ export default class AgentPanelBar extends View {
       .px(10)
       .gap(7)
       .items_center()
-      .bg(t.background)
-      .border_b_1()
-      .border_color(t.border)
-      .child(pic)
-      .child(div().text_size(12.5).font_medium().text_color(t.foreground).child(meta.label))
+      .bg(isFocused ? t.accent + "18" : t.background)
+      .border_b(isFocused ? 2 : 1)
+      .border_color(isFocused ? t.accent : t.border)
+      .on_click(() => {
+        if (panelTerm) run("pane.focus", { terminal: panelTerm });
+      })
+      .child(div().flex_none().opacity(isFocused ? 1 : 0.6).child(pic))
+      .child(
+        div()
+          .text_size(12.5)
+          .font_medium()
+          .text_color(isFocused ? t.foreground : t.muted)
+          .child(meta.label)
+      )
       .when(Boolean(space?.name), (el) =>
         el.child(div().min_w(0).truncate().text_size(11.5).text_color(t.dim).child(`· ${space.name}`))
       )

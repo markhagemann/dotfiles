@@ -1,0 +1,18 @@
+{
+  "title": "Copy Mode",
+  "place": "none",
+  "overlay": {
+    "kind": "popup",
+    "at": "bottom",
+    "width": 760,
+    "height": 34
+  },
+  "palette": [
+    {
+      "title": "Copy mode (vi)",
+      "command": "mod.open",
+      "args": { "name": "copy-mode" },
+      "words": "copy mode vi visual select yank scrollback"
+    }
+  ]
+}

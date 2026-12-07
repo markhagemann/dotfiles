@@ -17,6 +17,7 @@ const ROW_PANES = [
   { key: "z", label: "zoom", cmd: "pane.zoom" },
   { key: "P", label: "rename pane", cmd: "pane.rename" },
   { key: "x", label: "close", cmd: "mod.open", args: { name: "confirm-close-pane" } },
+  { key: "[/]", label: "copy", cmd: "mod.open", args: { name: "copy-mode" } },
 ];
 
 const ROW_NAV = [
@@ -59,6 +60,7 @@ function resolveBinding(e) {
   if (key === "`" && !shift) return { cmd: "mod.open", args: { name: "popup-shell" } };
   if (key === "," && !shift) return { panelToggle: "cursor" };
   if (key === "." && !shift) return { panelToggle: "claude" };
+  if ((key === "[" || key === "]") && !shift) return { cmd: "mod.open", args: { name: "copy-mode" } };
   if (!shift && /^[1-9]$/.test(key)) return { cmd: "tab.select", args: { index: Number(key) } };
 
   const lower = key.toLowerCase();
