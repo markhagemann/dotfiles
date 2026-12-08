@@ -65,13 +65,29 @@ function slotContent(agentId, address) {
     : { mod: "agent-panel-slot", props: { agent: agentId } };
 }
 
-function panelTerminalMap(allTerminals) {
+function panelTerminalMap(allTerminals, pending = null) {
+  const byAddr = new Map(allTerminals.map(t => [t.address, t]));
   const live = new Set(allTerminals.filter(t => t.state === "live").map(t => t.address));
   const raw = shared("agentPanel.terminals");
   const map = {};
   if (raw && typeof raw === "object" && !Array.isArray(raw)) {
     for (const [k, addr] of Object.entries(raw)) {
       if (typeof addr === "string" && live.has(addr)) map[k] = addr;
+    }
+  }
+  // Keep recently spawned terminals until Herdr's terminals() snapshot catches up.
+  if (pending) {
+    const now = Date.now();
+    for (const [k, entry] of pending.entries()) {
+      const seen = byAddr.get(entry.address);
+      if (seen) {
+        pending.delete(k);
+        if (seen.state === "live") map[k] = entry.address;
+      } else if (now - entry.at < 5000) {
+        map[k] = entry.address;
+      } else {
+        pending.delete(k);
+      }
     }
   }
   // Recover live panel terminals by core label across restarts.
@@ -92,6 +108,7 @@ export default class Tabs extends View {
     this.scroll = ScrollHandle.new();
     this.swipe = { acc: 0, steps: 0, at: 0, last: 0 };
     this.spawning = new Set();
+    this.pending = new Map();
     this.lastActionAt = 0;
     this.lastNavAt = 0;
     this.lastTabPane = null;
@@ -293,7 +310,7 @@ export default class Tabs extends View {
         const restoreAgent = this.tabZoomHidPanel.agentId;
         this.tabZoomHidPanel = null;
         this.lastLayoutSig = null;
-        this.applyPanel(layout(), space.id, panelTerminalMap(terminals()), { hidden: false, active: restoreAgent });
+        this.applyPanel(layout(), space.id, panelTerminalMap(terminals(), this.pending), { hidden: false, active: restoreAgent });
       }
       setShared("agentPanel.zoomed", null);
       cx.timer.after(40, () => run("pane.focus", { pane: target.pane }));
@@ -384,13 +401,40 @@ export default class Tabs extends View {
     return pane?.cwd || space.folder || null;
   }
 
+  focusPanelTerminal(address, agentId, cx, attempts = 30, settled = false) {
+    if (checking() || !address || attempts <= 0) return;
+    cx.timer.after(50, cx => {
+      const term = terminals().find(t => t.address === address);
+      if (term && term.state !== "live") return;
+      const root = layout();
+      const panel = findNode(root, "panel");
+      const body = findNode(root, "panel-body");
+      const child = (body?.children ?? []).find(c => c.id === agentId);
+      const mounted = Boolean(
+        term?.state === "live" &&
+        panel && !panel.hidden &&
+        body?.active === agentId &&
+        child?.content?.terminal === address
+      );
+      if (!mounted) {
+        this.focusPanelTerminal(address, agentId, cx, attempts - 1, false);
+        return;
+      }
+      if (!settled) {
+        this.focusPanelTerminal(address, agentId, cx, attempts - 1, true);
+        return;
+      }
+      run("pane.focus", { terminal: address });
+    });
+  }
+
   openAgent(space, agentId, cx, { restart = false } = {}) {
     if (checking() || !space) return;
     const agent = PANEL_AGENTS.find(a => a.id === agentId);
     if (!agent) return;
     const info = this.agentInfo?.[agent.key];
     const key = `${space.id}:${agent.id}`;
-    const map = panelTerminalMap(terminals());
+    const map = panelTerminalMap(terminals(), this.pending);
     const existing = map[key] ?? null;
     if (this.agentInfo && info && !info.installed && !existing) {
       notify({ title: `${agent.label} is not installed`, body: `Install it, or add it to programs.json.`, level: "warning" });
@@ -404,7 +448,7 @@ export default class Tabs extends View {
 
     if (existing && !restart) {
       this.applyPanel(layout(), space.id, map, { hidden: false, active: agent.id });
-      cx.timer.after(40, () => run("pane.focus", { terminal: existing }));
+      this.focusPanelTerminal(existing, agent.id, cx);
       return;
     }
 
@@ -414,6 +458,7 @@ export default class Tabs extends View {
     }
 
     this.spawning.add(key);
+    this.pending.delete(key);
     const nextMap = { ...map };
     delete nextMap[key];
     setShared("agentPanel.terminals", nextMap);
@@ -453,7 +498,8 @@ export default class Tabs extends View {
           return;
         }
         const { address } = JSON.parse(res.stdout);
-        const latest = panelTerminalMap(terminals());
+        this.pending.set(key, { address, at: Date.now() });
+        const latest = panelTerminalMap(terminals(), this.pending);
         latest[key] = address;
         setShared("agentPanel.terminals", latest);
         this.lastLayoutSig = null;
@@ -461,7 +507,7 @@ export default class Tabs extends View {
         const currentSpace = spaces().find(s => s.active);
         if (currentSpace?.id === space.id) {
           this.applyPanel(layout(), space.id, latest, { hidden: false, active: agent.id });
-          cx.timer.after(60, () => run("pane.focus", { terminal: address }));
+          this.focusPanelTerminal(address, agent.id, cx);
         }
       } catch (err) {
         notify({ title: `Could not start ${agent.label}`, body: String(err), level: "error" });
@@ -625,7 +671,7 @@ export default class Tabs extends View {
     const selected = shown[active]?.id;
     const allPanes = panes();
     const allTerminals = terminals();
-    const termMap = panelTerminalMap(allTerminals);
+    const termMap = panelTerminalMap(allTerminals, this.pending);
     const root = layout(), sidebar = findNode(root, SIDEBAR.id), w = window();
 
     rememberWidth(root, sidebar);
