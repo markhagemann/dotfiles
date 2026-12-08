@@ -3,7 +3,11 @@
 
 # Aliases
 # alias cat=bat
-alias clear='clear && tmux clear-history'
+clear() {
+  command clear
+  [[ -n "$TMUX" ]] && tmux clear-history
+  unset _PROMPT_NEWLINE_READY
+}
 alias cl='clear'
 alias config="/usr/bin/git --git-dir=$HOME/.cfg/ --work-tree=$HOME"
 alias gdate="date"
@@ -262,6 +266,14 @@ eval "$(mise activate zsh)"
 # Use oh-my-posh
 # eval "$(oh-my-posh init zsh --config ~/.config/oh-my-posh/negligible-custom.omp.toml)"
 eval "$(starship init zsh)"
+_prompt_newline() {
+  if [[ -z "$_PROMPT_NEWLINE_READY" ]]; then
+    _PROMPT_NEWLINE_READY=1
+  else
+    echo
+  fi
+}
+precmd_functions+=(_prompt_newline)
 if command -v pyenv 1>/dev/null 2>&1; then
   eval "$(pyenv init - --path --no-rehash zsh)"
 fi
